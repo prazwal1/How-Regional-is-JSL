@@ -1,0 +1,36 @@
+[project]
+name = "jslr"
+version = "0.1.0"
+description = "How Regional is JSL? Signer-independent sign recognition and regional variation"
+requires-python = ">=3.10,<3.13"
+dependencies = [
+    "numpy",
+    "pandas",
+    "pyyaml",
+    "scipy",
+    "scikit-learn",
+    "matplotlib",
+    "seaborn",
+    "opencv-python",
+    "tqdm",
+]
+
+[project.optional-dependencies]
+# Landmark extraction. Pin mediapipe once a working version is confirmed (CLAUDE.md R6).
+extract = ["mediapipe", "ultralytics"]
+# Modeling (week 2+). On Windows the PyPI torch wheel is CPU only; add the CUDA index when needed.
+model = ["torch", "torchaudio", "tslearn"]
+
+[dependency-groups]
+dev = ["jupyterlab", "ipykernel", "pytest", "ruff"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/jslr"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
