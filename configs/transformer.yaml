@@ -1,0 +1,11 @@
+# Small pose Transformer (SPOTER-style).
+model: {kind: transformer, d_model: 128, heads: 4, layers: 3, dropout: 0.2}
+data: {variant: norm, rule: any_hand, length: 64, features: [pose, dominant_hand, other_hand]}
+train:
+  epochs: 100
+  batch_size: 128
+  lr: 0.001
+  weight_decay: 0.05
+  label_smoothing: 0.1
+  patience: 20
+  augment: {rotate_deg: 10, scale: 0.1, shear: 0.1, shift: 0.1, jitter: 0.2, noise: 0.01}

@@ -1,0 +1,11 @@
+# Bidirectional GRU on (64, 98) shoulder-normalised pose + both hands.
+model: {kind: gru, hidden: 256, layers: 2, dropout: 0.3}
+data: {variant: norm, rule: any_hand, length: 64, features: [pose, dominant_hand, other_hand]}
+train:
+  epochs: 80
+  batch_size: 128
+  lr: 0.002
+  weight_decay: 0.01
+  label_smoothing: 0.1
+  patience: 15
+  augment: {rotate_deg: 10, scale: 0.1, shear: 0.1, shift: 0.1, jitter: 0.2, noise: 0.01}

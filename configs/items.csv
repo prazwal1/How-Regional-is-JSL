@@ -1,0 +1,101 @@
+item_id,word,category
+1,Moon,nature
+2,Monkey,animals
+3,Bird,animals
+4,Chicken,animals
+5,Dog,animals
+6,Cat,animals
+7,Sign language interpreter,family_people
+8,Water,food_drink
+9,Apple,food_drink
+10,Grapes,food_drink
+11,Onion,food_drink
+12,Potato,food_drink
+13,Carrot,food_drink
+14,Ramen,food_drink
+15,Salt,food_drink
+16,Sugar,food_drink
+17,Soy sauce,food_drink
+18,Soba,food_drink
+19,Japanese distilled spirit,food_drink
+20,Sunday,days
+21,Monday,days
+22,Tuesday,days
+23,Wednesday,days
+24,Thursday,days
+25,Friday,days
+26,Saturday,days
+27,8 months,numbers_time
+28,8 years,numbers_time
+29,Red,colors
+30,White,colors
+31,Black,colors
+32,Yellow,colors
+33,Green,colors
+34,Blue,colors
+35,Tea,food_drink
+36,Purple,colors
+37,Pink,colors
+38,Gold,colors
+39,Silver,colors
+40,Movie,media
+41,Manga,media
+42,News,media
+43,TV,media
+44,School for the deaf,school
+45,School dormitory,school
+46,Bus,other
+47,Tree,nature
+48,Fire,nature
+49,Tax,other
+50,Menstruation,other
+51,Life,other
+52,Hobby,other
+53,Soil,nature
+54,Travel,other
+55,Japan,places_countries
+56,America,places_countries
+57,8,numbers_time
+58,United Kingdom,places_countries
+59,11,numbers_time
+60,France,places_countries
+61,25,numbers_time
+62,Italy,places_countries
+63,14,numbers_time
+64,Australia,places_countries
+65,18,numbers_time
+66,Korea,places_countries
+67,12,numbers_time
+68,China,places_countries
+69,20,numbers_time
+70,Nara,places_countries
+71,10,numbers_time
+72,Gunma,places_countries
+73,13,numbers_time
+74,Okinawa,places_countries
+75,15,numbers_time
+76,Old man,family_people
+77,Old woman,family_people
+78,Father,family_people
+79,Mother,family_people
+80,Son,family_people
+81,Daughter,family_people
+82,Grandfather,family_people
+83,Grandmother,family_people
+84,Arithmetic,school
+85,Japanese (national) language,school
+86,Science class,school
+87,Social studies,school
+88,English,school
+89,Sport,school
+90,Physical education,school
+91,Money,money
+92,8 yen,money
+93,West,directions
+94,80 yen,money
+95,East,directions
+96,800 yen,money
+97,South,directions
+98,8000 yen,money
+99,North,directions
+100,80000 yen,money

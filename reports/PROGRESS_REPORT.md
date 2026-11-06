@@ -1,0 +1,271 @@
+# JSL Regional Variation: progress report
+
+Prepared 2026-10-25, updated 2026-11-06 (sections 1, 2, 4, 7 to 11) for review with the advisor. Every number below comes from files in this repo, the outputs folder, or a command run during this report (marked "run now"). Where something is unknown or not done, it says so.
+
+## 1. Snapshot
+
+- Date: 2026-11-06. Git commit: `098c9b7f430ade14bb2d533e7cfda6ab4b547268` (the only commit, "Initial repo structure"). The working tree is dirty (about 40 paths modified or untracked, not committed). Every run's `metrics.json` records this commit and the dirty flag.
+- Week: week 3 of 5 by the calendar (start counted from the first project file, 2026-10-22; the start date is not written in the repo). Work is ahead of that: weeks 1 and 2 are done, and most of weeks 3 and 4 except the Conformer.
+- Status: **on track**. Real models are trained and evaluated (GRU, Transformer, DTW k-NN) with `train.py`, 3 seeds for the CV and LOPO runs. RQ1, RQ2 and RQ3 each have a first answer, and the variation to error link is tested. Not started: Conformer, final fit that saves weights, Gradio demo.
+- Main results (details in section 7 and `reports/MODEL_RESULTS.md`): unseen signers 71 to 73% top-1 (chance 1%); an unseen prefecture costs about 3 points, mostly Gunma (8 to 9 points); the link between per-word variation and accuracy drop is positive in all 6 model and seed runs (Spearman 0.15 to 0.38) and survives dropping Gunma.
+- Biggest scientific risks: variation scores are small (excess 0.014 to 0.145 over the permutation null), and landmark noise and recording setup differ by prefecture (section 9). No blocker stops work.
+
+## 2. Plan vs actual
+
+| Step | Status | Evidence | Notes |
+|---|---|---|---|
+| W1.1 Day 1 checks: Lex folder naming, crop on both layouts, run their step 3 on 5 clips with debug images | done, with deviations | `notebooks/02_lex_inventory.ipynb`, `03_hand_detection_dry_run.ipynb`, `04_pipeline_test.ipynb`; `outputs/debug/*.jpg` | Naming confirmed (per item files). Their step 3 was run unmodified on 9 clips (18 crops), without person mask (`ultralytics` not installed). Only one layout exists for per-item clips, so "both layouts" was not applicable. Debug JPGs are four peak frames, not mask images |
+| W1.2 `lex_index.py` and `clip_index.csv` | done, acceptance met | `src/jslr/data/lex_index.py`, `outputs/index/clip_index.csv`, `tests/test_lex_index.py` | 12,192 rows = 2 x 6,096 item files. The 4 Nara gaps are absent (checked now). 0 missing values in handedness, age band, gender. Columns include the ones their step 3 needs plus `item_id, word, category, prefecture, pair_id` |
+| W1.3 Store 21 points per hand, version field | done, acceptance met | `FORMAT_VERSION = 2` in `src/jslr/data/extract.py`; `tests/test_extract.py` line 100 asserts `(t, 21, 3)` | Test passes (59 of 59 tests passed, run now) |
+| W1.4 Run extraction for all prefectures | done | `outputs/logs/extract_log_last_run.json`: 12,192 ok, 0 failed, 33,359 s, 8 workers, stride 2; npz files per prefecture counted now: GM 2000, NR 1992, NS 1600, FO 1600, IS 1400, TY 1600, IK 2000 | Own extractor, not their step 3 (section 8) |
+| W1.5 QC, 70% rule, exclusion list, drop rate per prefecture | done | `outputs/qc/*.txt`, `outputs/qc/crop_qc.csv`, `outputs/figures/06_exclusion_rate_by_prefecture.csv` | Three versions of the rule written; rule choice is provisional (section 8). Acceptance met |
+| W1.6 EDA notebook | done | `notebooks/02_lex_inventory.ipynb`, `06_extraction_qc.ipynb`, figures `02_*`, `03_*`, `06_*` | Clips per prefecture, durations, detection rates present |
+| W2.1 `features.py`: normalize, resample to T=64, raw variant | done | `src/jslr/data/features.py`, `dataset.py` (`VARIANTS`: norm, norm_smooth, raw), `tests/test_features.py` | Feature array 98 values per frame (pose + both hands). Yaw off by default (section 8) |
+| W2.2 `splits.py` signer-independent and LOPO, leakage test | done | `src/jslr/data/splits.py`, `tests/test_splits.py` (7 tests) | Pairs kept together, `check_no_leakage` checks signer and pair |
+| W2.3 DTW + k-NN baseline | done (signer split only) | `src/jslr/models/dtw_knn.py` (numba, Sakoe-Chiba band) | 16.4 / 37.4 on unseen signers. No LOPO or CV run for it |
+| W2.4 GRU baseline, `metrics.json` with config and git hash | done, acceptance met | `models/gru.py`, `train.py`, `evaluate.py`, `outputs/runs/*/metrics.json` | 70.8 / 89.3 on unseen signers, seed 0 |
+| W3.1 Pose Transformer, augmentation | done | `models/transformer.py`, `models/augment.py` | 72.8 / 90.2 on unseen signers, seed 0. No horizontal flip |
+| W3.2 Conformer | not started | `models/conformer.py` empty | Optional |
+| W3.3 7 LOPO folds per model, 3 seeds | done for GRU and Transformer | `outputs/runs/*lopo_all_s{0,1,2}`, per-word CSV per run | Also 5-fold signer CV, so the per-word drop compares the same clips |
+| W3.4 Raw vs normalized ablation | done, GRU, one seed | `outputs/runs/*gru-abl-*` | No change exceeds about 1 point (section 7) |
+| W4.1 `variation.py` DTW per word | done | `src/jslr/analysis/variation.py`, `outputs/figures/09_variation_by_word.*` | DTW, permutation null, optional gender and age stratified null |
+| W4.2 `cluster.py` | done | `09_prefecture_dendrogram.*` | |
+| W4.3 `mantel.py` | done, coordinates to verify | `09_mantel.*` | Capital coordinates are approximate; check against the Geospatial Information Authority of Japan before publication |
+| W4.4 Age bands | done | `analysis/age.py`, `09_age_bands.csv`, `09_age_vs_geography.csv` | Cells under 5 signers flagged |
+| W4.5 Categories | done | `09_variation_by_category.*` | |
+| W4.6 `link.py` | done | `analysis/link.py`, `report_link.py`, `robustness.py`, `10_link_*`, `11_*` | Drop = CV accuracy minus LOPO accuracy on the same clips |
+| W5.1 Gradio demo | not started | `demo/` holds only `.gitkeep` | Needs a final fit that saves weights, and `gradio` (not installed) |
+| W5.2 README with reproduction steps | done, to be kept current | `README.md` | Reproduction table, privacy, credits |
+
+## 3. Data facts verified
+
+Checked now on `E:\JSL\JSL-Lexicon_video` and `outputs/index/clip_index.csv`.
+
+**Layout and naming.**
+- Folders: `JSL-Lexicon_video/<NN_Prefecture>/<PAIR>/<PAIR>_Lex_<NNN>.mp4`, for example `01_Gunma/GM_01-02/GM_01-02_Lex_001.mp4`. Pair ids use a hyphen (`NR_01-02`).
+- One file per item and per pair, both signers side by side in one frame, with a caption banner at the top. Each pair folder also sits beside an `undivided/` folder with 61 composite files (`GM_01-02_Lex.mp4` style), which we do not use.
+- Total mp4 files in the tree: 6,157 = 6,096 item files + 61 undivided.
+
+**Counts per prefecture.**
+
+| Prefecture | Pairs | Expected files | Found | Signers in index | Crops |
+|---|---|---|---|---|---|
+| GM | 10 | 1000 | 1000 | 20 | 2000 |
+| NR | 10 | 1000 | 996 | 20 | 1992 |
+| NS | 8 | 800 | 800 | 16 | 1600 |
+| FO | 8 | 800 | 800 | 16 | 1600 |
+| IS | 7 | 700 | 700 | 14 | 1400 |
+| TY | 8 | 800 | 800 | 16 | 1600 |
+| IK | 10 | 1000 | 1000 | 20 | 2000 |
+| Total | 61 | 6100 | 6096 | 122 | 12192 |
+
+**Missing items** (match the manual): NR_01-02 items 67, 69, 75 and NR_09-10 item 87. All absent from the index.
+
+**ffprobe, item 016 of the first pair in each prefecture** (run now): all seven are 768x432, 60/1 fps, h264 (frames: GM 388, NR 385, NS 911, FO 587, IS 193, TY 251, IK 218). From the earlier full inventory (`outputs/cache/lex_clips.csv`, 6,096 rows): 6,095 clips are 768x432; one is 1280x720 (`NS_15-16_Lex_013`); 2 clips have fps under 50 (both TY, see section 6).
+
+**Composite layouts seen.** One for per-item clips (768x432, banner on top, left and right signer halves). The manual's "two layouts" were not found among per-item clips. The undivided composites were only looked at through one frame (`outputs/debug/undivided_frame_IS_01-02.jpg`); a full layout comparison of those was not done.
+
+**Disagreements with CLAUDE.md section 4. CLAUDE.md has not been updated for any of them**: `CLAUDE.md` is byte-identical to `E:\JSL\Claude.md` (compared now).
+
+| CLAUDE.md says | Data says |
+|---|---|
+| Video 1280x720 at 59.94p, 3-camera composite, crop upper panel at 0.465 | Per-item clips are 768x432 at about 60 fps with both signers in one frame; crop is below the banner (44/432 of height), left and right halves. One clip is 1280x720 |
+| Two composite layouts (Figure 2) | One layout among per-item clips |
+| Item files named `NR_01_02_Lex_067.mp4` (unverified) | `NR_01-02_Lex_067.mp4`, hyphen. One odd name: `GM_05-06_Lex_0100.mp4` (four digits) |
+| Folder `JSL-Dialogue_video/` | Lex is in `JSL-Lexicon_video/`; the dialogue video folder is separate |
+| 122 signers | 122 listed, but TY_14 never appears in any Lex clip (empty chair), so 121 have data |
+| Reused repo `signers.csv` for ages | Wrong or swapped ages for FO_01/02, FO_05/06, NS_05 to NS_08, TY_13/14; we use the manual (`configs/signers.csv`). From `notebooks/06` and project notes, not re-verified now |
+| Handedness from the sheet | Data disagrees for IS_14, IS_08, IK_10, GM_14 (notebook 06) |
+| Lex has no annotation | Confirmed. Labels come from file names |
+| Seating: odd id on the right | Confirmed in the index (FO_01 right, FO_02 left) |
+
+## 4. Pipeline status
+
+| Stage | Implemented | Tested | Run on |
+|---|---|---|---|
+| Lex index (`lex_index.py`) | yes | `test_lex_index.py`, 8 tests | all 6,096 files, 12,192 crops |
+| Crop (in `extract.py`, `crop_signer`) | yes, on the fly from the per-item clip | `test_extract.py` asserts crop shape (388, 384, 3) | all 12,192 crops |
+| Partner mask (YOLOv8-seg) | **no, deliberately skipped**; `ultralytics` is not installed | no | none |
+| Landmarks, 21 hand points with z, format v2 | yes | `test_extract.py` (9 tests: shape, version, resume) | 12,192 of 12,192 |
+| Normalization (shoulder, handedness mirroring; yaw optional) | yes (`features.py`) | `test_features.py`, 10 tests | 12,016 clips in the cached feature array, shape (12016, 64, 98) (checked now) |
+| QC (`qc.py`) and exclusion rules (`dataset.py`) | yes | indirectly in `test_features.py`, `test_dataset.py`; no dedicated QC test file | all crops |
+| Features and splits | yes | `test_dataset.py`, `test_splits.py` (signer, LOPO, k-fold; no signer or pair in two splits) | all runs |
+| Models and training (`train.py`, `evaluate.py`, `models/`) | yes | `test_models.py` | 32 finished run folders |
+| Partner intrusion check (`qc_intrusion.py`) | yes | `test_qc_intrusion.py` | all crops; decision: skip YOLO (`reports/INTRUSION_CHECK.md`) |
+| Variation, cluster, Mantel, age, link (`analysis/`) | yes | `test_analysis.py` | all words and signers |
+
+**Extraction progress** (from `outputs/logs/extract_log.csv`, all `ok`): 12,192 of 12,192 crops done, 0 failed, so remaining time is none.
+
+| Prefecture | Crops done / total | Mean seconds per crop (one worker) |
+|---|---|---|
+| GM | 2000 / 2000 | 29.3 |
+| NR | 1992 / 1992 | 19.7 |
+| NS | 1600 / 1600 | 29.1 |
+| FO | 1600 / 1600 | 19.0 |
+| IS | 1400 / 1400 | 24.1 |
+| TY | 1600 / 1600 | 16.8 |
+| IK | 2000 / 2000 | 15.7 |
+
+Whole run: 33,359 s (9.27 h) wall time on 8 workers at stride 2, which is 2.74 s wall per crop (5.47 s per item file) and 1,316 crops per hour. Mean per-crop worker time over all crops is 21.9 s. Tests (as of 2026-11-06): 83 passed in 59 s, `ruff check` clean.
+
+## 5. Quality and QC results
+
+Over 12,092 crops with a signer present (the 100 TY_14 crops removed). Dominant hand uses the annotation sheet's handedness. "Other hand" is the opposite hand. Below-70% counts are crops that would be dropped under each version of the rule.
+
+| Prefecture | Crops | Dominant hand seen (mean) | Other hand seen (mean) | Below 70%, sheet dominant | Below 70%, data dominant | Below 70%, any hand | Drop rate (sheet / data / any hand) |
+|---|---|---|---|---|---|---|---|
+| GM | 2000 | 95.2% | 95.7% | 94 | 24 | 16 | 4.7% / 1.2% / 0.8% |
+| NR | 1992 | 97.4% | 95.9% | 15 | 14 | 1 | 0.75% / 0.7% / 0.05% |
+| NS | 1600 | 95.7% | 92.2% | 43 | 42 | 27 | 2.69% / 2.62% / 1.69% |
+| FO | 1600 | 96.9% | 95.7% | 44 | 44 | 9 | 2.75% / 2.75% / 0.56% |
+| IS | 1400 | 97.3% | 92.4% | 25 | 22 | 13 | 1.79% / 1.57% / 0.93% |
+| TY | 1500 | 94.9% | 96.0% | 41 | 23 | 6 | 2.73% / 1.53% / 0.4% |
+| IK | 2000 | 95.8% | 97.2% | 37 | 40 | 4 | 1.85% / 2.0% / 0.2% |
+| All | 12092 | n/a | n/a | 299 | 209 | 76 | 2.47% / 1.73% / 0.63% |
+
+Exclusion list sizes (lines in each file, counted now): `excluded_sheet_dominant70.txt` 299 (the plan's rule), `excluded_data_dominant70.txt` 209, `excluded_best_hand70.txt` 76, `absent_signer_crops.txt` 100 (TY_14, always dropped).
+
+The provisional default (`DEFAULT_RULE = "any_hand"` in `dataset.py`) keeps crops with at least one hand seen in 70% of frames. This differs from the plan's wording (dominant hand). Dominant-hand means are an average over crops, so a few bad crops pull a prefecture down; per-signer concentration (NS_10 27 crops, GM_13 15, IS_07 13) is in notebook 06.
+
+Landmark noise differs by prefecture: median signer jitter 0.054 (Ishikawa) and 0.062 (Gunma) up to 0.099 (Toyama), about 1.8x, Kruskal-Wallis p about 1e-7; hand size does not differ (p = 0.2). These are notebook 06 values (not recomputed now).
+
+## 6. Toyama crop failures (root cause)
+
+**Conclusion: a video problem for two clips, plus a signer who is absent. Not a crop problem and not a masking problem.** No code fix is needed or possible.
+
+| Clip | ffprobe | Decoded frames now | Finding |
+|---|---|---|---|
+| TY_11-12_Lex_016 (working reference) | 768x432, 60 fps, 200 frames, 3.345 s, 288,047 bytes | mean pixel 78.7, std 49.6 | Normal. Detection 100% on both sides (`extract_log.csv`) |
+| TY_11-12_Lex_067 (both sides) | 768x432, 30 fps, 72 frames, 2.457 s, **4,024 bytes** | mean 0.0, std 0.0 for every pixel in every frame | **Source video is entirely black.** Both crops: pose 0%, hands 0% |
+| TY_11-12_Lex_071 (both sides) | 768x432, 30 fps, 53 frames, 1.789 s, **3,675 bytes** | mean 0.0, std 0.0 | **Entirely black**, same finding |
+| TY_13-14_Lex_071, left crop | 768x432, 60 fps, 72 frames, 1.227 s, 98,608 bytes | mean 91.8, std 50.7 | Normal video. Left crop is the empty chair (**TY_14 is absent**); right crop (TY_13) detected 100% |
+| TY_13-14_Lex_023, left crop | 768x432, 60 fps, 69 frames, 1.177 s, 108,332 bytes | mean 91.3, std 50.3 | Same: empty chair in the left crop, right crop (TY_13) hands 100% / 88.6%. Checked by eye on one frame |
+
+- Crop box: the same fixed crop (below the 44/432 banner, left and right halves) is used for every clip, and it works on the reference clip and on the TY_13 crops, so the crop code is not the cause.
+- YOLO masks: not used in our extraction (not installed), so masking cannot be the cause. No YOLO mask debug images exist for these clips, and I did not generate any because the pixel statistics are conclusive.
+- Frame counts agree with stride 2: 72 to 36, 53 to 27, 69 to 35 landmark frames.
+- Correction to a repo note: notebook 05 calls the two TY_11-12 clips "near-static, low-fps". They are fully black (the 30 fps rate and 4 KB size are consistent with a blank encode).
+- Fix status: none possible from our side. All three exclusion rules already drop the four black crops. The TY_14 crops are in `absent_signer_crops.txt`. Suggest asking Prof. Bono for replacement files for TY_11-12 items 67 and 71.
+
+**Scan of all 12,192 extracted crops for 0% detection** (`outputs/cache/crop_stats.csv`, left and right hand both 0): 104 crops. These are the 100 TY_14 crops (all absent-signer) and the 4 black crops above (TY_11-12 items 67 and 71, both sides). **No other crop has 0% detection.** Only 4 present-signer crops have best-hand detection under 5%, and they are the same four.
+
+## 7. Results so far
+
+Full tables, with caveats, are in `reports/MODEL_RESULTS.md`. All numbers come from `outputs/runs/*/metrics.json` and `outputs/figures/09_*` to `11_*`. Splits are by signer with both partners together (tested). Crops are kept when any hand is seen in 70% of frames (provisional rule). Top-1 / top-5 in %, 100 words, chance 1 / 5.
+
+**RQ1 and RQ2** (seed 0):
+
+| Model | Unseen signers (1,997 clips, 20 signers) | 5-fold signer CV (12,016 clips) | LOPO, 7 prefectures | Drop CV to LOPO, top-1 |
+|---|---|---|---|---|
+| GRU | 70.8 / 89.3 | 70.4 / 89.4 | 67.4 / 85.7 | 3.0 |
+| Pose Transformer | 72.8 / 90.2 | 71.7 / 88.9 | 68.4 / 85.3 | 3.3 |
+| DTW k-NN | 16.4 / 37.4 | not run | not run | |
+
+Over 3 seeds (mean, sd): GRU CV 70.4 (0.1), LOPO 67.4 (0.05); Transformer CV 71.8 (0.1), LOPO 68.7 (0.3). Drop 3.0 [2.4, 3.7] for the GRU and 3.1 [2.5, 3.7] for the Transformer (95% CI bootstrapped over 121 signers). Gunma loses 9.3 [8.1, 10.6] (GRU) and 8.0 [6.6, 9.3] (Transformer); other prefectures lose 1.5 to 3.1 points, except Toyama with the GRU (-0.3 [-1.5, 0.8]). Nagasaki is the hardest prefecture in both settings (about 62% top-1). Figure: `11_robustness_drop.png`.
+
+The earlier sklearn "soft runs" (11 to 25% top-1) badly underestimated what the neural models reach; they were a poor guide and are not results.
+
+**Ablation (GRU, one seed)**: dominant hand only 71.3, pose plus dominant hand 72.2, no augmentation 70.1 (baseline 70.8, single split); raw coordinates 70.0 and smoothed 70.1 (baseline 70.4, 5-fold CV). Nothing differs by more than about 1 point. The dominant hand carries the signal; raw and normalized features perform the same.
+
+**RQ3** (DTW per word, `outputs/figures/09_*`):
+- 99 of 100 words are significant against the label-permutation null, but the excess over the null is small (0.014 to 0.145). A null permuted within gender and age group gives the same ranking (rho 0.998).
+- Same prefecture lowers signer pair distance by 0.060 (95% CI -0.089 to -0.032, 7,200 pairs). Age gap per decade 0.001 (-0.009 to 0.011) and same gender -0.012 (-0.032 to 0.004) have no clear effect. "Same prefecture" also means same recording setup, which cannot be separated here.
+- Mantel test against distance between prefecture capitals: Spearman r = 0.26, one-sided p = 0.155 (7 prefectures, exact). No clear geographic gradient.
+
+**The hypothesis (variation vs per-word accuracy drop)**, Spearman, 100 words, top-1, excess score:
+
+| Model | Seed 0 | Seed 1 | Seed 2 | Mean of seeds | Mean of seeds, without Gunma |
+|---|---|---|---|---|---|
+| GRU | 0.15 | 0.31 | 0.38 | 0.31 (p 0.001) | 0.29 (p 0.004) |
+| Transformer | 0.26 | 0.31 | 0.34 | 0.36 (p < 0.001) | 0.38 (p < 0.001) |
+
+The link has the predicted sign in all six runs and does not depend on Gunma. The evidence is moderate (about 10% of rank variance). The p-values count only words as the sample; signer sampling is not in them. Variants of the score (z-score, stratified null) agree in direction but are not independent tests and are not corrected for multiple comparisons. Figures: `10_link_*`, `11_link_*_3seeds.png`.
+
+## 8. Deviations and decisions
+
+| Deviation from CLAUDE.md | Why |
+|---|---|
+| Own extractor (`src/jslr/data/extract.py`) instead of their step 2 and 3 | Their steps need parsed ELAN files and pre-cut half videos. Ours crops on the fly, stores 21 points with z, format v2, stride 2 (about 30 fps). Their step 3 was still run unmodified on 18 crops for comparison (notebook 04) |
+| No partner mask (YOLO) | Half crops already separate signers; `ultralytics` not installed. The intrusion check (`reports/INTRUSION_CHECK.md`) found flagged frames come from the signer's own body or arm, so the decision was to skip YOLO (Case A) |
+| Yaw correction off by default | Estimated yaw about 20 degrees median on front-on Lex views, a likely wrong 6.7% stretch (hypothesis, not proven). Kept as a possible ablation |
+| Exclusion rule `any_hand` default instead of dominant hand | Provisional (2026-10-24, user said "we will update it later"). All three lists exist |
+| Handedness: data-driven where the score magnitude is at least 0.3, else sheet | Sheet disagrees with data for 4 signers. Provisional |
+| Signer metadata from the manual (`configs/signers.csv`), not the repo's `signers.csv` | The repo's ages are wrong for several signers |
+| `third_party/` is a plain pinned copy, not a submodule | Shallow clone with `.git` removed; see `PINNED.md` |
+| Landmark set, stride, 15% border padding, contrast 1.15, brightness +8 | Pipeline's preprocessing kept |
+| Dependencies via `uv` | User preference |
+| Models: GRU and a small Transformer; no Conformer yet | Neural models were enough for RQ1 and RQ2; Conformer is optional in the plan |
+| DTW k-NN run on the signer split only | It reaches 16%, far below the neural models, so LOPO and CV runs were not worth the time |
+| Per-word drop = 5-fold CV accuracy minus LOPO accuracy on the same clips | Compares like with like: only the training set differs |
+| Per-clip `predictions.csv` saved per run, local only | Needed for signer bootstraps and the Gunma check; they are per signer and are never shared |
+
+**Versions** (run now with `uv pip list` and `uv run python --version`): Python 3.11.13; mediapipe 0.10.21 (pinned in `pyproject.toml`); torch 2.11.0+cu128 and torchaudio 2.11.0+cu128; numpy 1.26.4; pandas 2.3.3; scikit-learn 1.7.2; tslearn 0.10.0; numba 0.68.0; opencv-contrib-python 4.11.0.86. **ultralytics: not installed.** GPU: `torch.cuda.is_available()` is True, device NVIDIA GeForce RTX 3060 Laptop GPU (checked now).
+
+**Pinned commit of `third_party/nii-jsl-corpus-pipelines`**: `619e6798fbae414f9d699894ac31a0b8a2707ad2` (2026-10-05, "README: add signing-space illustrations"), MIT licence at `signing-space-analysis-pipeline/LICENSE`, fetched 2026-10-23 (from `PINNED.md`).
+
+## 9. Risks and open questions
+
+| ID | Risk | Status now |
+|---|---|---|
+| R1 | Lex not split per item | Closed. Per-item files exist for all 7 prefectures |
+| R2 | Two composite layouts break the crop | Closed for per-item clips (one layout, one 1280x720 clip handled) |
+| R3 | Poor hand detection | Mostly closed: 0.6% to 2.5% of crops dropped. Other hand is weaker (92% in IS and NS). Hands are only about 35 px wide, so handshape is noisy; 2x upscaling did not help |
+| R4 | Low top-1 on 100 classes | Reduced. Neural models reach 71 to 73% top-1 and 89 to 90% top-5 on unseen signers |
+| R5 | Extraction slower than expected | Closed. Done in 9.3 h |
+| R6 | Repo code breaks on new MediaPipe | Closed. mediapipe pinned to 0.10.21 |
+| N1 | TY_14 has no Lex recording | Known. Toyama has 15 usable signers, and TY_13-14 clips are single-signer |
+| N2 | Two black source clips (TY_11-12 items 67, 71) | Known, excluded. Replacement files to request |
+| N3 | Landmark jitter differs by prefecture (1.8x) and could look like regional variation | Open. Must be controlled in RQ3 |
+| N4 | Variation score is a small offset, not a large word-specific effect | Partly addressed with DTW, the permutation null and a gender and age stratified null. Excess is still only 0.014 to 0.145. Setup is not separable from prefecture |
+| N5 | Sheet metadata errors (ages, handedness) | Workaround in place; not yet reported to the corpus maintainers |
+| N6 | Provisional exclusion and handedness rules not agreed by the team | Open |
+| N7 | CLAUDE.md section 4 is out of date (video size, layouts, file naming, TY_14, sheet errors) | Open. Not edited yet |
+| N8 | Uncommitted work (about 40 paths) | Open; the user commits |
+| N9 | Per-signer derived files in the review bundle | Flagged: see section 11 |
+| N10 | Link evidence is moderate; the p-values ignore signer sampling | Open. Reported with seeds and the Gunma check |
+| N11 | Mantel capital coordinates are approximate | Open. Verify against the Geospatial Information Authority of Japan |
+| N12 | Models are trained on provisional crop and handedness rules | Open. Rerun if the team changes the rules |
+
+Open questions to Prof. Bono (CLAUDE.md section 12): all five remain unanswered in the repo. Q1 is answered by the data (per item, all prefectures). Q2 to Q4 (27 class overlap, public demo permission, known local signs) and the licence question have no recorded answer. Q5 (data root, GPU) is answered by `configs/paths.yaml`.
+
+## 10. Next steps
+
+Estimates are planning guesses, not measurements.
+
+| # | Task | Owner | Estimate |
+|---|---|---|---|
+| 1 | Agree the exclusion and handedness rules; update CLAUDE.md section 4; send Prof. Bono the data issues (TY_14, two black clips, sheet errors) and the open questions (licence, public demo, local signs) | [name] | 0.5 day |
+| 2 | Final fit that saves model weights, then the Gradio demo (averaged skeletons only; `gradio` must be installed) | [name] | 3 days |
+| 3 | Verify the Mantel capital coordinates against the Geospatial Information Authority of Japan | [name] | 0.5 day |
+| 4 | Optional: Conformer for comparison with Skobov and Bono; DTW k-NN LOPO; dominant-hand DTW variation as a robustness check | [name] | 2 days |
+| 5 | Final report text and slides from the scripts' figures | [name] | 3 days |
+
+## 11. Files for review
+
+Paths relative to the repo root. All are also in `reports/progress_bundle.zip` except where stated.
+
+**QC and index**
+- `outputs/qc/crop_qc.csv` (per crop; keyed by signer, see privacy note), `outputs/qc/excluded_best_hand70.txt`, `excluded_data_dominant70.txt`, `excluded_sheet_dominant70.txt`, `absent_signer_crops.txt`
+- `outputs/qc/handedness_data_vs_sheet.csv` (per signer), `outputs/qc/lex_flagged_clips.csv`, `outputs/qc/softrun_variation_scores.csv`
+- `outputs/logs/extract_log.csv`, `extract_log_last_run.json`
+- `outputs/index/clip_index.csv` (bundle has only the header and first 20 rows)
+
+**Figures (PNG, each with a CSV of the same name)**
+- Corpus and EDA: `outputs/figures/01_*`, `02_clips_per_prefecture`, `02_duration_*`
+- Detection and QC: `03_hand_detection_by_prefecture`, `05_pilot_detection_by_prefecture`, `06_exclusion_rate_by_prefecture`, `06_noise_and_hand_size_by_prefecture`, `06_handedness_data_vs_sheet`
+- Soft runs: `07_softrun_a_baselines`, `07_softrun_b_ablation`, `07_softrun_c_lopo`, `07_softrun_d_variation`, `07_softrun_d_link`, `07_mean_wrist_paths`
+
+**Modeling and analysis (added 2026-11-06)**
+- `reports/MODEL_RESULTS.md`, `reports/INTRUSION_CHECK.md`
+- Aggregate figures and CSVs: `outputs/figures/08_intrusion_*`, `09_*`, `10_link_*`, `11_*`
+- Run metrics: `metrics.json`, `per_word.csv` and `config.yaml` per run under `outputs/runs/` (`per_word.csv` is per word, not per signer)
+
+**Not in the bundle**
+- `outputs/debug/*.jpg` and the frames I extracted to check Toyama (they are corpus video frames).
+- `predictions.csv` in every run folder (per signer and per clip), contact sheets under `outputs/debug/intrusion/`, and `outputs/qc/intrusion_per_crop.csv` and `intrusion_summary.csv` (both hold per-signer rows).
+- Landmarks (`outputs/landmarks/`), feature caches (`outputs/cache/*.npz`), raw video.
+- `outputs/figures.zip` (an older bundle from 2026-10-23, untouched).
+
+**Privacy note (CLAUDE.md section 9).** `crop_qc.csv`, `extract_log.csv`, `handedness_data_vs_sheet.csv` and the figure CSVs include signer ids with per-signer statistics (detection rates, handedness, jitter). They are not landmarks or video, and you asked for all QC CSVs, so they are included. Please confirm before the zip leaves your machine.
+
+Notebooks with the supporting analysis: `notebooks/02_lex_inventory.ipynb`, `04_pipeline_test.ipynb`, `05_extraction_pilot.ipynb`, `06_extraction_qc.ipynb`, `07_soft_runs.ipynb`.

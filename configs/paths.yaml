@@ -1,4 +1,6 @@
 # Fill in paths for your machine. Never hard-code paths in code.
-video_root: E:/JSL/JSL-Dialogue_video
+lex_video_root: E:/JSL/JSL-Lexicon_video
+# Dialogue data is not needed for the main project (optional extension only).
+dialogue_video_root: E:/JSL/JSL-Dialogue_video
 elan_root: E:/JSL/JSL-Dialogue_ELAN_202609
 output_root: E:/JSL/jsl-regional/outputs

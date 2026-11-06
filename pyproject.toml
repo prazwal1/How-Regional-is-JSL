@@ -4,22 +4,24 @@ version = "0.1.0"
 description = "How Regional is JSL? Signer-independent sign recognition and regional variation"
 requires-python = ">=3.10,<3.13"
 dependencies = [
-    "numpy",
-    "pandas",
+    "numpy<2",  # mediapipe 0.10.x needs numpy 1.x; keeps pandas/scipy/sklearn wheels compatible
+    "pandas<3",
     "pyyaml",
-    "scipy",
-    "scikit-learn",
+    "scipy<1.16",
+    "scikit-learn<1.8",
     "matplotlib",
     "seaborn",
-    "opencv-python",
+    "opencv-contrib-python",  # same cv2 module mediapipe pulls in; avoids two cv2 installs
     "tqdm",
 ]
 
 [project.optional-dependencies]
 # Landmark extraction. Pin mediapipe once a working version is confirmed (CLAUDE.md R6).
-extract = ["mediapipe", "ultralytics"]
-# Modeling (week 2+). On Windows the PyPI torch wheel is CPU only; add the CUDA index when needed.
-model = ["torch", "torchaudio", "tslearn"]
+extract = ["mediapipe==0.10.21"]
+# Partner-signer person masks (YOLOv8-seg). Pulls in torch, so only install if the masking step is needed.
+mask = ["ultralytics"]
+# Modeling (week 2+). torch and torchaudio come from the CUDA 12.8 index below (the PyPI Windows wheel is CPU only).
+model = ["torch", "torchaudio", "tslearn", "numba"]
 
 [dependency-groups]
 dev = ["jupyterlab", "ipykernel", "pytest", "ruff"]
@@ -34,3 +36,12 @@ packages = ["src/jslr"]
 [tool.ruff]
 line-length = 100
 target-version = "py310"
+
+[tool.uv.sources]
+torch = { index = "pytorch-cu128" }
+torchaudio = { index = "pytorch-cu128" }
+
+[[tool.uv.index]]
+name = "pytorch-cu128"
+url = "https://download.pytorch.org/whl/cu128"
+explicit = true

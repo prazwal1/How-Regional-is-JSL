@@ -1,0 +1,4 @@
+# DTW nearest neighbour (Sakoe-Chiba band) on clips downsampled from 64 to 32 frames.
+model: {kind: dtw_knn, frames: 32, band: 4}
+data: {variant: norm, rule: any_hand, length: 64, features: [pose, dominant_hand, other_hand]}
+train: {}
