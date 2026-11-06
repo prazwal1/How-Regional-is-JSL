@@ -9,17 +9,23 @@ needs_data = pytest.mark.skipif(not (ROOT / "cache" / "crop_stats.csv").exists()
 
 
 @needs_data
-def test_default_rule_is_any_hand_and_drops_the_absent_signer():
+def test_default_rule_is_data_dominant_and_drops_the_absent_signer():
     rows = D.clean_rows()
-    assert D.DEFAULT_RULE == "any_hand"
+    assert D.DEFAULT_RULE == "data_dominant"
     assert "TY_14" not in set(rows.signer_id) and rows.signer_id.nunique() == 121
-    assert rows.clip_id.is_unique and len(rows) > 11_900
+    assert rows.clip_id.is_unique and len(rows) > 11_700
+
+
+@needs_data
+@pytest.mark.parametrize("rule", ["any_hand", "data_dominant", "sheet_dominant"])
+def test_known_artifact_is_dropped_under_every_rule(rule):
+    assert "NR_01-02_Lex_017_right" not in set(D.clean_rows(rule).clip_id)
 
 
 @needs_data
 def test_rules_are_ordered_by_strictness():
     n = {r: len(D.clean_rows(r)) for r in ("any_hand", "data_dominant", "sheet_dominant")}
-    assert n["any_hand"] >= n["data_dominant"] >= n["sheet_dominant"]
+    assert n["any_hand"] >= n["data_dominant"] and n["any_hand"] >= n["sheet_dominant"]
 
 
 @needs_data

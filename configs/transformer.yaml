@@ -1,6 +1,6 @@
 # Small pose Transformer (SPOTER-style).
 model: {kind: transformer, d_model: 128, heads: 4, layers: 3, dropout: 0.2}
-data: {variant: norm, rule: any_hand, length: 64, features: [pose, dominant_hand, other_hand]}
+data: {variant: norm, rule: data_dominant, length: 64, features: [pose, dominant_hand, other_hand]}
 train:
   epochs: 100
   batch_size: 128

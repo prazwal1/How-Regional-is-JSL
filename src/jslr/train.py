@@ -189,7 +189,7 @@ def run(cfg: dict, split: str, seed: int, tag: str = "") -> Path:
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
     name = cfg["model"]["kind"] + (f"-{cfg['name']}" if cfg.get("name") else "")
     run_dir = out / f"{stamp}_{name}_{split.replace(':', '-')}_s{seed}{tag}"
-    X, meta = load_features(cfg["data"]["variant"], cfg["data"].get("rule", "any_hand"), cfg["data"]["length"])
+    X, meta = load_features(cfg["data"]["variant"], cfg["data"].get("rule", "data_dominant"), cfg["data"]["length"])
     if split not in ("lopo_all", "cv_all"):
         res = run_split(cfg, X, meta, split, seed, run_dir)
         (run_dir / "_scores.npy").unlink()
