@@ -114,3 +114,16 @@ def test_resolve_handedness_prefers_clear_data_and_falls_back_to_sheet():
     assert res["B"] == "right"       # ambiguous: keep the sheet
     assert res["C"] == "left"        # agrees
     assert res["D"] == "right"       # no estimate: keep the sheet
+
+
+def test_trim_idle_cuts_the_resting_frames_before_and_after_the_sign():
+    t = 40
+    lm = _scene(t=t)
+    y = np.full(t, 0.95)                      # resting: about 1.1 shoulder widths below the shoulder line
+    y[10:30] = 0.3                            # signing: above the shoulders
+    for hand in ("left_hand", "right_hand"):
+        lm[hand] = lm[hand].copy()
+        lm[hand][..., 1] = y[:, None]
+    full, _ = F.normalise_clip(lm, "right")
+    trimmed, present = F.normalise_clip(lm, "right", trim_idle=True)
+    assert len(full) == t and len(trimmed) == len(present) == 20 + 2 * F.TRIM_PAD

@@ -11,13 +11,14 @@ only permutes prefecture labels among pairs of the same gender and age group.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import pickle
 
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-from jslr.analysis.age import age_band_table, pair_table, regression, signer_matrix
+from jslr.analysis.age import PREDICTORS, age_band_table, pair_table, regression, signer_matrix
 from jslr.analysis.cluster import PREFECTURES, dendrogram_figure, prefecture_distance
 from jslr.analysis.mantel import CAPITALS, geographic_distance, mantel
 from jslr.analysis.variation import dtw_variation_scores, word_distance_matrices
@@ -28,12 +29,13 @@ from jslr.train import feature_columns
 
 
 def matrices(variant: str, features: list[str], frames: int = 32, band: int = 4):
-    """Per-word DTW distance matrices, cached on disk."""
+    """Per-word DTW distance matrices, cached on disk under a key that includes the set of clips used."""
     root = load_paths()["output_root"]
-    cache = root / "cache" / f"dtw_words_{variant}_{'-'.join(features)}_{frames}_{band}.pkl"
+    X, meta = load_features(variant)   # final data rule
+    key = hashlib.md5("|".join(meta.clip_id).encode()).hexdigest()[:8]
+    cache = root / "cache" / f"dtw_words_{variant}_{'-'.join(features)}_{frames}_{band}_{key}.pkl"
     if cache.exists():
         return pickle.loads(cache.read_bytes())
-    X, meta = load_features(variant)
     mats = word_distance_matrices(X[:, :, feature_columns(features)], meta, frames, band)
     cache.write_bytes(pickle.dumps(mats))
     return mats
@@ -110,11 +112,17 @@ def main() -> None:
     geography_figure(M, G, res["spearman"], f"09_mantel{tag}")
     pd.DataFrame(res).T.to_csv(root / "figures" / f"09_mantel_stats{tag}.csv")
     signers, S = signer_matrix(mats)
+    jit = pd.read_csv(root / "cache" / "crop_stats.csv").groupby("signer_id").jitter_smooth.median().rename("jitter")
+    signers = signers.merge(jit, left_on="signer_id", right_index=True, how="left")
     table = pair_table(signers, S)
     reg = regression(table, len(signers))
     reg.to_csv(root / "figures" / f"09_age_vs_geography{tag}.csv", index=False)
+    specs = {"base": PREDICTORS, "plus_seat": [*PREDICTORS, "same_seat"],
+             "plus_seat_and_noise": [*PREDICTORS, "same_seat", "jitter_gap"]}
+    spec_rows = [regression(table, len(signers), predictors=p).assign(spec=name) for name, p in specs.items()]
+    pd.concat(spec_rows).to_csv(root / "figures" / f"09_regression_specs{tag}.csv", index=False)
     age_band_table(signers, S, table).to_csv(root / "figures" / f"09_age_bands{tag}.csv", index=False)
-    print(reg.round(4).to_string(index=False))
+    print(pd.concat(spec_rows).round(4).to_string(index=False))
     print(f"words significant (FDR 0.05): unstratified {(out[False].p_fdr < .05).sum()}, "
           f"gender+age stratified {(out[True].p_fdr < .05).sum()}")
     e = out[False].excess

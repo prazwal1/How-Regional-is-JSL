@@ -5,6 +5,7 @@ import torch
 
 from jslr.evaluate import N_CLASSES, per_word, summarise, top_k_hits
 from jslr.models.augment import augment, temporal_jitter
+from jslr.models.conformer import PoseConformer
 from jslr.models.dtw_knn import class_scores, downsample, dtw
 from jslr.models.gru import GRUClassifier
 from jslr.models.transformer import PoseTransformer
@@ -74,6 +75,7 @@ def test_models_output_class_logits():
     x = torch.randn(3, 64, 98)
     assert GRUClassifier(98)(x).shape == (3, N_CLASSES)
     assert PoseTransformer(98, length=64)(x).shape == (3, N_CLASSES)
+    assert PoseConformer(98)(x).shape == (3, N_CLASSES)
 
 
 def test_feature_columns():

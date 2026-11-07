@@ -6,6 +6,8 @@ import pandas as pd
 from scipy.cluster.hierarchy import dendrogram, linkage
 from scipy.spatial.distance import squareform
 
+from jslr.plotting import save_dark
+
 PREFECTURES = ["GM", "NR", "NS", "FO", "IS", "TY", "IK"]
 
 
@@ -55,4 +57,5 @@ def dendrogram_figure(M: pd.DataFrame, path, names: dict[str, str] | None = None
     ax.spines[["top", "right"]].set_visible(False)
     fig.tight_layout()
     fig.savefig(path, dpi=150)
+    save_dark(fig, path, dpi=150)
     plt.close(fig)

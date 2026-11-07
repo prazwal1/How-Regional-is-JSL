@@ -71,3 +71,33 @@ def test_link_correlates_variation_with_drop():
     m, res = link(v, drop)
     assert len(m) == 100 and res["rho"] > 0.8 and res["p"] < 1e-10 and res["ci_lo"] < res["rho"] < res["ci_hi"]
     assert abs(spearman_with_ci(np.arange(50.0), -np.arange(50.0))["rho"] + 1) < 1e-9
+
+
+def test_link_bootstrap_recovers_a_planted_correlation_and_helpers():
+    import numpy as np
+    import pandas as pd
+
+    from jslr.analysis import link_bootstrap as L
+
+    rng = np.random.default_rng(0)
+    n_signers, items = 40, list(range(1, 31))
+    prefs = np.array(["GM", "NR", "NS", "FO"] * 10)
+    pair = np.array([f"P{i // 2}" for i in range(n_signers)])
+    ids = [f"S{i:02d}" for i in range(n_signers)]
+    mats, gap = {}, rng.uniform(0, 2, len(items))                 # word-specific regional gap
+    for k, item in enumerate(items):
+        g = pd.DataFrame({"signer_id": ids, "prefecture": prefs, "pair_id": pair})
+        D = np.abs(rng.normal(1, 0.1, (n_signers, n_signers)))
+        D = (D + D.T) / 2 + gap[k] * (prefs[:, None] != prefs[None, :])
+        np.fill_diagonal(D, 0)
+        mats[item] = (g, D)
+    structs = {"full": L.word_structures(mats, ids)}
+    ones = np.ones(n_signers)
+    score = L.boot_scores(structs["full"], ones, items)
+    assert np.isfinite(score).all() and L.spearman(score, gap) > 0.9
+    drop = gap[None, :] * 0.1 + rng.normal(0, 0.01, (n_signers, len(items)))
+    diffs = {("m", 0): drop, ("m", 1): drop + rng.normal(0, 0.01, drop.shape)}
+    out = L.signer_bootstrap(diffs, prefs, structs, {"full": np.ones(len(items))}, items, n_boot=60)
+    row = out[(out.clips == "all")].iloc[0]
+    assert row.rho_mean_seeds > 0.8 and row.ci_lo_signers > 0.5
+    assert np.isnan(L.boot_drops(np.full((3, 2), np.nan), np.ones(3))).all()

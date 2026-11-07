@@ -110,8 +110,25 @@ def fill_nan_time(x: np.ndarray) -> np.ndarray:
     return flat.reshape(x.shape)
 
 
+TRIM_ACTIVE_Y = 0.9      # a hand above this many shoulder widths below the shoulder line counts as signing
+TRIM_PAD = 6             # frames kept on each side of the signing window (about 0.2 s)
+
+
+def active_window(hands_xy: dict[str, np.ndarray], observed: dict[str, np.ndarray]) -> tuple[int, int] | None:
+    """First and last frame (end exclusive, with padding) in which a hand is above the lap, in shoulder space."""
+    n = len(next(iter(hands_xy.values())))
+    high = np.zeros(n, dtype=bool)
+    for h, pts in hands_xy.items():
+        with np.errstate(all="ignore"):
+            high |= observed[h] & (np.nanmin(pts[..., 1], axis=1) < TRIM_ACTIVE_Y)
+    if not high.any():
+        return None
+    idx = np.flatnonzero(high)
+    return max(0, idx[0] - TRIM_PAD), min(n, idx[-1] + 1 + TRIM_PAD)
+
+
 def normalise_clip(lm: dict[str, np.ndarray], handedness: str, normalise: bool = True, frame_wise: bool = False,
-                   smooth_window: int = 0) -> tuple[np.ndarray, np.ndarray] | None:
+                   smooth_window: int = 0, trim_idle: bool = False) -> tuple[np.ndarray, np.ndarray] | None:
     """Features (T, 98) and a per-frame hand-present mask (T, 2: dominant, other), or None if unusable."""
     hand = handedness if handedness in _POSE_ORDER else "right"
     other = "left" if hand == "right" else "right"
@@ -125,9 +142,10 @@ def normalise_clip(lm: dict[str, np.ndarray], handedness: str, normalise: bool =
             return None
         pose = to_signing_space(pose, *frame)
         hands = {h: to_signing_space(v, *frame) for h, v in hands.items()}
-        mirror = lambda a: np.stack([-a[..., 0], a[..., 1]], axis=-1)   # noqa: E731
+        window = active_window(hands, {h: lm[f"{h}_src"] == SRC_OBSERVED for h in hands}) if trim_idle else None
+        mirror = lambda a: np.stack([-a[..., 0], a[..., 1]], axis=-1)
     else:
-        mirror = lambda a: np.stack([1 - a[..., 0], a[..., 1]], axis=-1)   # noqa: E731
+        mirror = lambda a: np.stack([1 - a[..., 0], a[..., 1]], axis=-1)
     if hand == "left":
         pose, hands = mirror(pose), {h: mirror(v) for h, v in hands.items()}
     pose = pose[:, _POSE_ORDER[hand]]
@@ -135,6 +153,8 @@ def normalise_clip(lm: dict[str, np.ndarray], handedness: str, normalise: bool =
     feat = np.concatenate([pose.reshape(len(pose), -1), hands[hand].reshape(len(pose), -1),
                            hands[other].reshape(len(pose), -1)], axis=1)
     feat = fill_nan_time(feat)
+    if trim_idle and normalise and window is not None:
+        feat, present = feat[window[0]:window[1]], present[window[0]:window[1]]
     if smooth_window and len(feat) >= smooth_window:
         feat = savgol_filter(feat, smooth_window, 2, axis=0)
     return feat.astype(np.float32), present.astype(np.float32)

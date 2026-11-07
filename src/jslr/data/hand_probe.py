@@ -27,7 +27,7 @@ POSE_WRISTS = (15, 16)   # MediaPipe pose landmark ids for the left and right wr
 def crop_signer(frame: np.ndarray, side: str, banner_frac: float = BANNER_FRAC) -> np.ndarray:
     """Left or right half of the frame, banner removed. 'right' = odd participant ID."""
     h, w = frame.shape[:2]
-    top = int(round(h * banner_frac))
+    top = round(h * banner_frac)
     half = w // 2
     return frame[top:, half:] if side == "right" else frame[top:, :half]
 

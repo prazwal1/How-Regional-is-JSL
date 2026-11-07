@@ -48,11 +48,79 @@ def apply_style() -> None:
     })
 
 
+DARK_BG, DARK_INK, DARK_MUTED, DARK_GRID = "#16212E", "#E6EDF3", "#8FA1B3", "#2B3A4C"
+DARK_MAP = {"#2a78d6": "#1FA595", "#eb6834": "#D9772B"}   # slide colours: teal and orange
+
+
+def _mapped(color) -> str | None:
+    """The dark-theme colour for a light-theme colour, or None when it should be kept."""
+    try:
+        return DARK_MAP.get(mpl.colors.to_hex(color).lower())
+    except (ValueError, TypeError):
+        return None
+
+
+def _recolor_rgba(arr) -> list | None:
+    """Recoloured RGBA rows for a collection's colour array, or None if nothing maps."""
+    if arr is None or len(arr) == 0:
+        return None
+    out, changed = [], False
+    for c in arr:
+        m = _mapped(c)
+        out.append(mpl.colors.to_rgba(m, c[3]) if m else tuple(c))
+        changed |= m is not None
+    return out if changed else None
+
+
+def to_dark(fig: plt.Figure) -> None:
+    """Recolour a finished figure in place for dark slides: background, text, grid, and the two slide colours."""
+    fig.set_facecolor(DARK_BG)
+    for t in fig.findobj(mpl.text.Text):
+        t.set_color(DARK_INK)
+    for ax in fig.axes:
+        ax.set_facecolor(DARK_BG)
+        for sp in ax.spines.values():
+            sp.set_color(DARK_GRID)
+        ax.tick_params(colors=DARK_MUTED)
+        ax.grid(True, color=DARK_GRID, linewidth=0.8)
+        for line in ax.get_lines():
+            m = _mapped(line.get_color())
+            if m:
+                line.set_color(m)
+            m = _mapped(line.get_markerfacecolor())
+            if m:
+                line.set_markerfacecolor(m)
+                line.set_markeredgecolor(m)
+        for coll in ax.collections:
+            fc, ec = _recolor_rgba(coll.get_facecolor()), _recolor_rgba(coll.get_edgecolor())
+            if fc:
+                coll.set_facecolor(fc)
+            if ec:
+                coll.set_edgecolor(ec)
+        for patch in ax.patches:
+            m = _mapped(patch.get_facecolor())
+            if m:
+                patch.set_facecolor(m)
+        leg = ax.get_legend()
+        if leg:
+            for t in leg.get_texts():
+                t.set_color(DARK_INK)
+
+
+def save_dark(fig: plt.Figure, path: Path, **kw) -> Path:
+    """Write the dark-theme twin `<name>_dark.png` of a figure already saved at `path` (recolours `fig` in place)."""
+    to_dark(fig)
+    dark = path.with_name(path.stem + "_dark.png")
+    fig.savefig(dark, facecolor=DARK_BG, **kw)
+    return dark
+
+
 def save_fig(fig: plt.Figure, name: str, data: pd.DataFrame | None = None) -> Path:
-    """Save PNG (and the numbers behind it as CSV) to outputs/figures/<name>.*."""
+    """Save PNG, its dark-theme twin `_dark.png` (for slides) and the numbers behind it as CSV to outputs/figures/."""
     FIG_DIR.mkdir(parents=True, exist_ok=True)
     path = FIG_DIR / f"{name}.png"
     fig.savefig(path, bbox_inches="tight")
     if data is not None:
         data.to_csv(FIG_DIR / f"{name}.csv", index=True)
+    save_dark(fig, path, bbox_inches="tight")
     return path

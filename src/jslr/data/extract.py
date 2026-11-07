@@ -14,6 +14,7 @@ an interrupted run never leaves a half-written file. One row per signer crop goe
 from __future__ import annotations
 
 import argparse
+import itertools
 import json
 import multiprocessing
 import os
@@ -41,13 +42,13 @@ LOG_COLUMNS = ["clip_id", "signer_id", "status", "message", "frames", "seconds",
 def crop_signer(frame: np.ndarray, side: str) -> np.ndarray:
     """Left or right half of the frame below the caption banner ('right' = odd participant)."""
     h, w = frame.shape[:2]
-    top, half = int(round(h * BANNER_FRAC)), w // 2
+    top, half = round(h * BANNER_FRAC), w // 2
     return frame[top:, half:] if side == "right" else frame[top:, :half]
 
 
 def prepare(crop: np.ndarray) -> tuple[np.ndarray, int, int]:
     """Pad with the edge pixels and stretch contrast, as the pinned pipeline does."""
-    py, px = int(round(crop.shape[0] * PAD_RATIO)), int(round(crop.shape[1] * PAD_RATIO))
+    py, px = round(crop.shape[0] * PAD_RATIO), round(crop.shape[1] * PAD_RATIO)
     padded = cv2.copyMakeBorder(crop, py, py, px, px, cv2.BORDER_REPLICATE)
     return cv2.convertScaleAbs(padded, alpha=CONTRAST, beta=BRIGHTNESS), px, py
 
@@ -94,7 +95,7 @@ def fill_gaps(arr: np.ndarray, max_gap: int = MAX_GAP) -> np.ndarray:
     observed = ~np.isnan(arr.reshape(len(arr), -1)).any(axis=1)
     src = np.where(observed, SRC_OBSERVED, SRC_MISSING).astype(np.uint8)
     idx = np.flatnonzero(observed)
-    for a, b in zip(idx, idx[1:]):
+    for a, b in itertools.pairwise(idx):
         gap = b - a - 1
         if 0 < gap <= max_gap:
             for k in range(1, gap + 1):

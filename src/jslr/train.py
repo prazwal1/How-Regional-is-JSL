@@ -25,7 +25,7 @@ import pandas as pd
 import yaml
 
 from jslr.config import REPO_ROOT, load_paths
-from jslr.data.dataset import load_features
+from jslr.data.dataset import load_features, standardize_by_signer
 from jslr.data.features import SLICES
 from jslr.data.splits import check_no_leakage, lopo, signer_independent, signer_kfold
 from jslr.evaluate import N_CLASSES, per_word, summarise
@@ -74,6 +74,7 @@ def fit_neural(cfg: dict, Xtr, ytr, Xva, yva, Xte, seed: int) -> tuple[np.ndarra
     from torch import nn
 
     from jslr.models.augment import augment
+    from jslr.models.conformer import PoseConformer
     from jslr.models.gru import GRUClassifier
     from jslr.models.transformer import PoseTransformer
 
@@ -90,6 +91,9 @@ def fit_neural(cfg: dict, Xtr, ytr, Xva, yva, Xte, seed: int) -> tuple[np.ndarra
         model = GRUClassifier(d, N_CLASSES, mc["hidden"], mc["layers"], mc["dropout"])
     elif mc["kind"] == "transformer":
         model = PoseTransformer(d, N_CLASSES, t, mc["d_model"], mc["heads"], mc["layers"], mc["dropout"])
+    elif mc["kind"] == "conformer":
+        model = PoseConformer(d, N_CLASSES, mc["d_model"], mc["heads"], mc["layers"], mc["ffn_dim"], mc["kernel"],
+                              mc["dropout"])
     else:
         raise ValueError(mc["kind"])
     model.to(dev)
@@ -190,6 +194,8 @@ def run(cfg: dict, split: str, seed: int, tag: str = "") -> Path:
     name = cfg["model"]["kind"] + (f"-{cfg['name']}" if cfg.get("name") else "")
     run_dir = out / f"{stamp}_{name}_{split.replace(':', '-')}_s{seed}{tag}"
     X, meta = load_features(cfg["data"]["variant"], cfg["data"].get("rule", "data_dominant"), cfg["data"]["length"])
+    if cfg["data"].get("signer_standardize"):
+        X = standardize_by_signer(X, meta.signer_id)
     if split not in ("lopo_all", "cv_all"):
         res = run_split(cfg, X, meta, split, seed, run_dir)
         (run_dir / "_scores.npy").unlink()

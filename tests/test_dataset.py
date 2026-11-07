@@ -47,3 +47,17 @@ def test_cached_features_match_the_rows():
         pytest.skip("features not built yet")
     X, meta = D.load_features("norm")
     assert X.shape == (len(meta), 64, 98) and meta.clip_id.is_unique
+
+
+def test_standardize_by_signer_gives_each_signer_zero_mean_and_unit_sd():
+    import numpy as np
+
+    rng = np.random.default_rng(0)
+    X = np.concatenate([rng.normal(3, 2, (10, 8, 4)), rng.normal(-1, 0.5, (6, 8, 4))]).astype("float32")
+    ids = np.array(["a"] * 10 + ["b"] * 6)
+    Z = D.standardize_by_signer(X, ids)
+    for s in ("a", "b"):
+        assert np.allclose(Z[ids == s].mean(axis=(0, 1)), 0, atol=1e-4)
+        assert np.allclose(Z[ids == s].std(axis=(0, 1)), 1, atol=1e-3)
+    const = np.ones((4, 8, 2), dtype="float32")
+    assert np.isfinite(D.standardize_by_signer(const, np.array(["a"] * 4))).all()

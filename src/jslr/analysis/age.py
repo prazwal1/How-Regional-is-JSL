@@ -38,32 +38,38 @@ def pair_table(signers: pd.DataFrame, S: np.ndarray) -> pd.DataFrame:
     age = decade(s.age_band).to_numpy()
     keep = s.pair_id.to_numpy()[i] != s.pair_id.to_numpy()[j]
     i, j = i[keep], j[keep]
-    return pd.DataFrame({"i": i, "j": j, "distance": S[i, j],
-                         "same_prefecture": (s.prefecture.to_numpy()[i] == s.prefecture.to_numpy()[j]).astype(float),
-                         "age_gap_decades": np.abs(age[i] - age[j]) / 10.0,
-                         "same_gender": (s.gender.to_numpy()[i] == s.gender.to_numpy()[j]).astype(float)})
+    out = pd.DataFrame({"i": i, "j": j, "distance": S[i, j],
+                        "same_prefecture": (s.prefecture.to_numpy()[i] == s.prefecture.to_numpy()[j]).astype(float),
+                        "age_gap_decades": np.abs(age[i] - age[j]) / 10.0,
+                        "same_gender": (s.gender.to_numpy()[i] == s.gender.to_numpy()[j]).astype(float)})
+    if "side" in s:        # seat in the frame (odd participant id = right): same seat means the same camera side
+        out["same_seat"] = (s.side.to_numpy()[i] == s.side.to_numpy()[j]).astype(float)
+    if "jitter" in s:      # difference in a signer's typical landmark jitter (relative units)
+        out["jitter_gap"] = np.abs(s.jitter.to_numpy()[i] - s.jitter.to_numpy()[j])
+    return out
 
 
 PREDICTORS = ["same_prefecture", "age_gap_decades", "same_gender"]
 
 
-def _fit(t: pd.DataFrame) -> np.ndarray:
-    A = np.column_stack([np.ones(len(t)), t[PREDICTORS].to_numpy()])
+def _fit(t: pd.DataFrame, predictors: list[str] = PREDICTORS) -> np.ndarray:
+    A = np.column_stack([np.ones(len(t)), t[predictors].to_numpy()])
     return np.linalg.lstsq(A, t.distance.to_numpy(), rcond=None)[0][1:]
 
 
-def regression(table: pd.DataFrame, n_signers: int, n_boot: int = 500, seed: int = 0) -> pd.DataFrame:
+def regression(table: pd.DataFrame, n_signers: int, n_boot: int = 500, seed: int = 0,
+               predictors: list[str] = PREDICTORS) -> pd.DataFrame:
     """Coefficients (change in word-normalised distance per unit) with signer-bootstrap 95% intervals."""
-    coef = _fit(table)
+    coef = _fit(table, predictors)
     rng = np.random.default_rng(seed)
     boots = []
     for _ in range(n_boot):
         count = np.bincount(rng.integers(n_signers, size=n_signers), minlength=n_signers)
         w = count[table.i.to_numpy()] * count[table.j.to_numpy()]     # a pair appears as often as both signers do
         rows = np.repeat(np.arange(len(table)), w)
-        boots.append(_fit(table.iloc[rows]))
+        boots.append(_fit(table.iloc[rows], predictors))
     lo, hi = np.percentile(boots, [2.5, 97.5], axis=0)
-    return pd.DataFrame({"predictor": PREDICTORS, "coef": coef, "ci_lo": lo, "ci_hi": hi, "n_signers": n_signers,
+    return pd.DataFrame({"predictor": predictors, "coef": coef, "ci_lo": lo, "ci_hi": hi, "n_signers": n_signers,
                          "n_pairs": len(table)})
 
 

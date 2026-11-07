@@ -32,6 +32,7 @@ VARIANTS = {
     "norm": {},                            # shoulder-normalised, left-handers mirrored
     "norm_smooth": {"smooth_window": 7},   # the same, smoothed over 7 frames (about 230 ms)
     "raw": {"normalise": False},           # raw crop coordinates, for the ablation
+    "norm_trim": {"trim_idle": True},      # shoulder-normalised, idle time before and after the sign cut off
 }
 
 
@@ -97,3 +98,21 @@ def load_features(variant: str = "norm", rule: str = DEFAULT_RULE, length: int =
     X, kept = build_dataset(rows, root, length=length, workers=workers, **kwargs)
     np.savez_compressed(cache, X=X, clip_ids=kept.clip_id.to_numpy().astype(str), fingerprint=np.asarray(fp))
     return X, kept
+
+
+def standardize_by_signer(X: np.ndarray, signer_ids: np.ndarray | pd.Series, floor: float = 0.05) -> np.ndarray:
+    """Z-score every feature over one signer's own clips and frames (mean 0, sd 1 per signer and feature).
+
+    Removes each signer's offset and scale (seat, camera framing, body size, signing-space habits) before
+    modelling. It uses only the signer's own clips, including a held-out signer's, so it is a per-signer
+    adaptation and is not available for a single new clip. `floor` stops near-constant features (the shoulders)
+    from blowing up.
+    """
+    ids = np.asarray(signer_ids)
+    out = np.empty_like(X, dtype=np.float32)
+    for s in np.unique(ids):
+        m = ids == s
+        mean = X[m].mean(axis=(0, 1))
+        std = np.maximum(X[m].std(axis=(0, 1)), floor)
+        out[m] = (X[m] - mean) / std
+    return out

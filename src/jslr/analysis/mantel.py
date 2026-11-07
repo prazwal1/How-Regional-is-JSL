@@ -11,17 +11,19 @@ import numpy as np
 import pandas as pd
 from scipy.stats import pearsonr, spearmanr
 
-# Approximate latitude and longitude (degrees) of the prefectural capital cities, rounded to 0.01.
-# Source to cite in the report: Geospatial Information Authority of Japan, municipal office locations
-# (check the exact values against it before publication; the Mantel result moves little with 0.01 degrees).
+# Latitude and longitude (degrees) of the prefectural government office buildings (県庁舎).
+# Source: Geospatial Information Authority of Japan (GSI), address search service
+# https://msearch.gsi.go.jp/address-search/AddressSearch?q=<name>庁舎 , queried 2026-11-06 (the record titled
+# "<prefecture>庁舎", with its address code). Values are rounded to 6 decimals. With 7 prefectures this test has
+# low power: a non-significant result is weak evidence of no gradient.
 CAPITALS = {
-    "GM": ("Maebashi", 36.39, 139.06),
-    "NR": ("Nara", 34.69, 135.80),
-    "NS": ("Nagasaki", 32.75, 129.88),
-    "FO": ("Fukuoka", 33.61, 130.42),
-    "IS": ("Kanazawa", 36.56, 136.66),
-    "TY": ("Toyama", 36.70, 137.21),
-    "IK": ("Mito", 36.37, 140.47),
+    "GM": ("Maebashi", 36.390688, 139.060453),
+    "NR": ("Nara", 34.685274, 135.832861),
+    "NS": ("Nagasaki", 32.750040, 129.867251),
+    "FO": ("Fukuoka", 33.606389, 130.417968),
+    "IS": ("Kanazawa", 36.594606, 136.625669),
+    "TY": ("Toyama", 36.695265, 137.211305),
+    "IK": ("Mito", 36.341737, 140.446824),
 }
 
 
