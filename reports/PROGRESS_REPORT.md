@@ -1,14 +1,14 @@
 # JSL Regional Variation: progress report
 
-Prepared 2026-10-25, updated 2026-11-06 (sections 1, 2, 4, 7 to 11) for review with the advisor. Every number below comes from files in this repo, the outputs folder, or a command run during this report (marked "run now"). Where something is unknown or not done, it says so.
+Prepared 2026-10-25, updated 2026-11-07 (sections 1, 2, 7 to 11; models rerun with the final data rules) for review with the advisor. Every number below comes from files in this repo, the outputs folder, or a command run during this report (marked "run now"). Where something is unknown or not done, it says so.
 
 ## 1. Snapshot
 
-- Date: 2026-11-06. Git commit: `098c9b7f430ade14bb2d533e7cfda6ab4b547268` (the only commit, "Initial repo structure"). The working tree is dirty (about 40 paths modified or untracked, not committed). Every run's `metrics.json` records this commit and the dirty flag.
-- Week: week 3 of 5 by the calendar (start counted from the first project file, 2026-10-22; the start date is not written in the repo). Work is ahead of that: weeks 1 and 2 are done, and most of weeks 3 and 4 except the Conformer.
-- Status: **on track**. Real models are trained and evaluated (GRU, Transformer, DTW k-NN) with `train.py`, 3 seeds for the CV and LOPO runs. RQ1, RQ2 and RQ3 each have a first answer, and the variation to error link is tested. Not started: Conformer, final fit that saves weights, Gradio demo.
-- Main results (details in section 7 and `reports/MODEL_RESULTS.md`): unseen signers 71 to 73% top-1 (chance 1%); an unseen prefecture costs about 3 points, mostly Gunma (8 to 9 points); the link between per-word variation and accuracy drop is positive in all 6 model and seed runs (Spearman 0.15 to 0.38) and survives dropping Gunma.
-- Biggest scientific risks: variation scores are small (excess 0.014 to 0.145 over the permutation null), and landmark noise and recording setup differ by prefecture (section 9). No blocker stops work.
+- Date: 2026-11-07. Git: phase commits on top of the initial commit (`git log`); every run's `metrics.json` records its commit and whether the tree was dirty.
+- Week: week 3 of 5 by the calendar (start counted from 2026-10-22). Work is ahead: weeks 1 to 4 are done, the final model is fitted, the demo (week 5) is not started.
+- Status: **on track**. All models were rerun on the final data rules: 11,856 crops, 121 signers (`reports/DATA_DECISIONS.md`). GRU, Transformer and Conformer have the signer split, 5-fold CV and LOPO (3 seeds); DTW k-NN has all three at seed 0. The final model (Conformer, all crops) is saved under `outputs/final_model/` with a load-and-predict test.
+- Main results (section 7, `reports/MODEL_RESULTS.md`): unseen signers 71 to 75% top-1 (chance 1%); an unseen prefecture costs 2.6 to 3.8 points, mostly Gunma (7 to 9 points, not explained by the setup variables we checked); the link between per-word variation and accuracy drop is positive in all 9 model and seed runs (Spearman 0.15 to 0.39) and its signer-bootstrap interval excludes zero for each model, but not when the variation score uses the dominant hand only.
+- Biggest scientific risks: region is confounded with recording session and seat side; variation scores are small (excess 0.017 to 0.150); the Mantel test has 7 points. No blocker stops work.
 
 ## 2. Plan vs actual
 
@@ -22,19 +22,19 @@ Prepared 2026-10-25, updated 2026-11-06 (sections 1, 2, 4, 7 to 11) for review w
 | W1.6 EDA notebook | done | `notebooks/02_lex_inventory.ipynb`, `06_extraction_qc.ipynb`, figures `02_*`, `03_*`, `06_*` | Clips per prefecture, durations, detection rates present |
 | W2.1 `features.py`: normalize, resample to T=64, raw variant | done | `src/jslr/data/features.py`, `dataset.py` (`VARIANTS`: norm, norm_smooth, raw), `tests/test_features.py` | Feature array 98 values per frame (pose + both hands). Yaw off by default (section 8) |
 | W2.2 `splits.py` signer-independent and LOPO, leakage test | done | `src/jslr/data/splits.py`, `tests/test_splits.py` (7 tests) | Pairs kept together, `check_no_leakage` checks signer and pair |
-| W2.3 DTW + k-NN baseline | done (signer split only) | `src/jslr/models/dtw_knn.py` (numba, Sakoe-Chiba band) | 16.4 / 37.4 on unseen signers. No LOPO or CV run for it |
+| W2.3 DTW + k-NN baseline | done (signer split, CV, LOPO at seed 0) | `src/jslr/models/dtw_knn.py` (numba, Sakoe-Chiba band) | 16.5 / 37.6 on unseen signers; CV 15.1, LOPO 14.7 (seed 0) |
 | W2.4 GRU baseline, `metrics.json` with config and git hash | done, acceptance met | `models/gru.py`, `train.py`, `evaluate.py`, `outputs/runs/*/metrics.json` | 70.8 / 89.3 on unseen signers, seed 0 |
 | W3.1 Pose Transformer, augmentation | done | `models/transformer.py`, `models/augment.py` | 72.8 / 90.2 on unseen signers, seed 0. No horizontal flip |
-| W3.2 Conformer | not started | `models/conformer.py` empty | Optional |
-| W3.3 7 LOPO folds per model, 3 seeds | done for GRU and Transformer | `outputs/runs/*lopo_all_s{0,1,2}`, per-word CSV per run | Also 5-fold signer CV, so the per-word drop compares the same clips |
+| W3.2 Conformer | done | `models/conformer.py`, `configs/conformer.yaml`, `tests/test_models.py` | 74.6 / 89.9 on unseen signers; best model. 64 frames, not 100 |
+| W3.3 7 LOPO folds per model, 3 seeds | done for GRU, Transformer and Conformer (final rules) | `outputs/runs/*lopo_all_s{0,1,2}`, per-word CSV per run | Also 5-fold signer CV, so the per-word drop compares the same clips |
 | W3.4 Raw vs normalized ablation | done, GRU, one seed | `outputs/runs/*gru-abl-*` | No change exceeds about 1 point (section 7) |
 | W4.1 `variation.py` DTW per word | done | `src/jslr/analysis/variation.py`, `outputs/figures/09_variation_by_word.*` | DTW, permutation null, optional gender and age stratified null |
 | W4.2 `cluster.py` | done | `09_prefecture_dendrogram.*` | |
-| W4.3 `mantel.py` | done, coordinates to verify | `09_mantel.*` | Capital coordinates are approximate; check against the Geospatial Information Authority of Japan before publication |
+| W4.3 `mantel.py` | done, coordinates from GSI | `09_mantel.*` | Prefectural government office coordinates from the GSI address search (queried 2026-11-06), recorded in the code; 7 points, low power |
 | W4.4 Age bands | done | `analysis/age.py`, `09_age_bands.csv`, `09_age_vs_geography.csv` | Cells under 5 signers flagged |
 | W4.5 Categories | done | `09_variation_by_category.*` | |
 | W4.6 `link.py` | done | `analysis/link.py`, `report_link.py`, `robustness.py`, `10_link_*`, `11_*` | Drop = CV accuracy minus LOPO accuracy on the same clips |
-| W5.1 Gradio demo | not started | `demo/` holds only `.gitkeep` | Needs a final fit that saves weights, and `gradio` (not installed) |
+| W5.1 Gradio demo | not started | `demo/` holds only `.gitkeep` | Final model is saved (`outputs/final_model/`); needs `gradio` (not installed, ask before installing) |
 | W5.2 README with reproduction steps | done, to be kept current | `README.md` | Reproduction table, privacy, credits |
 
 ## 3. Data facts verified
@@ -151,35 +151,37 @@ Landmark noise differs by prefecture: median signer jitter 0.054 (Ishikawa) and 
 
 ## 7. Results so far
 
-Full tables, with caveats, are in `reports/MODEL_RESULTS.md`. All numbers come from `outputs/runs/*/metrics.json` and `outputs/figures/09_*` to `11_*`. Splits are by signer with both partners together (tested). Crops are kept when any hand is seen in 70% of frames (provisional rule). Top-1 / top-5 in %, 100 words, chance 1 / 5.
+Full tables are in `reports/MODEL_RESULTS.md` (v1 against final in its section 1). Splits are by signer with partners together (tested). Rule: crops kept when the dominant hand is seen in 70% of frames. Top-1 / top-5 in %, 100 words, chance 1 / 5.
 
-**RQ1 and RQ2** (seed 0):
+**RQ1 and RQ2** (neural models: mean over seeds 0 to 2; single split and DTW: seed 0):
 
-| Model | Unseen signers (1,997 clips, 20 signers) | 5-fold signer CV (12,016 clips) | LOPO, 7 prefectures | Drop CV to LOPO, top-1 |
+| Model | Unseen signers (1,964 clips, 20 signers) | 5-fold signer CV (11,856 clips) | LOPO, 7 prefectures | Drop CV to LOPO, top-1 |
 |---|---|---|---|---|
-| GRU | 70.8 / 89.3 | 70.4 / 89.4 | 67.4 / 85.7 | 3.0 |
-| Pose Transformer | 72.8 / 90.2 | 71.7 / 88.9 | 68.4 / 85.3 | 3.3 |
-| DTW k-NN | 16.4 / 37.4 | not run | not run | |
+| DTW k-NN | 16.5 / 37.6 | 15.1 / 36.1 | 14.7 / 34.3 | 0.4 |
+| GRU | 70.9 / 90.3 | 70.2 / 89.4 | 67.1 / 86.0 | 3.1 |
+| Pose Transformer | 73.3 / 89.8 | 71.5 / 88.7 | 68.9 / 85.4 | 2.6 |
+| Conformer | 74.6 / 89.9 | 73.2 / 89.4 | 69.4 / 85.8 | 3.8 |
 
-Over 3 seeds (mean, sd): GRU CV 70.4 (0.1), LOPO 67.4 (0.05); Transformer CV 71.8 (0.1), LOPO 68.7 (0.3). Drop 3.0 [2.4, 3.7] for the GRU and 3.1 [2.5, 3.7] for the Transformer (95% CI bootstrapped over 121 signers). Gunma loses 9.3 [8.1, 10.6] (GRU) and 8.0 [6.6, 9.3] (Transformer); other prefectures lose 1.5 to 3.1 points, except Toyama with the GRU (-0.3 [-1.5, 0.8]). Nagasaki is the hardest prefecture in both settings (about 62% top-1). Figure: `11_robustness_drop.png`.
+Seed sd is at most 0.6 points. Drop with 95% CI over 121 signers: GRU 3.1 [2.4, 3.8], Transformer 2.6 [2.0, 3.3], Conformer 3.8 [3.1, 4.5]. Gunma loses 9.5, 7.1 and 9.4 points; every other prefecture loses 0 to 5.5, and the order changes between models. Figure: `11_robustness_drop.png`.
 
-The earlier sklearn "soft runs" (11 to 25% top-1) badly underestimated what the neural models reach; they were a poor guide and are not results.
+**Gunma**: shoulder width, hand size and jitter are not outliers; clip duration (6.4 s) and idle time after the sign (3.0 s) are. Trimming idle time, standardizing per signer and switching the data rule leave the Gunma drop at 7.6 to 8.2 points. Conclusion: cannot separate setup from signing; the variables we measured do not explain it. The loss is only weakly concentrated on high-variation words (rho 0.11 to 0.16, not significant). Files: `12_*`, `14_*`.
 
-**Ablation (GRU, one seed)**: dominant hand only 71.3, pose plus dominant hand 72.2, no augmentation 70.1 (baseline 70.8, single split); raw coordinates 70.0 and smoothed 70.1 (baseline 70.4, 5-fold CV). Nothing differs by more than about 1 point. The dominant hand carries the signal; raw and normalized features perform the same.
+**RQ3** (`outputs/figures/09_*`, `13_*`):
+- 100 of 100 words are significant against the permutation null; excess 0.017 to 0.150. A null permuted within gender and age group gives the same ranking (rho 0.999). The dominant-hand-only score correlates 0.84 with the full score.
+- Same prefecture lowers signer pair distance by 0.060 [-0.089, -0.032] (7,200 pairs). With a same-seat term it stays 0.060 (same seat lowers it by 0.173); with a landmark-jitter gap term it is 0.051 [-0.080, -0.024]. Age gap and gender have no clear effect. Region and recording setup cannot be separated.
+- Mantel test against prefectural government offices: r = 0.257, one-sided p = 0.154 (7 prefectures, exact). Low power: a null result is weak evidence.
 
-**RQ3** (DTW per word, `outputs/figures/09_*`):
-- 99 of 100 words are significant against the label-permutation null, but the excess over the null is small (0.014 to 0.145). A null permuted within gender and age group gives the same ranking (rho 0.998).
-- Same prefecture lowers signer pair distance by 0.060 (95% CI -0.089 to -0.032, 7,200 pairs). Age gap per decade 0.001 (-0.009 to 0.011) and same gender -0.012 (-0.032 to 0.004) have no clear effect. "Same prefecture" also means same recording setup, which cannot be separated here.
-- Mantel test against distance between prefecture capitals: Spearman r = 0.26, one-sided p = 0.155 (7 prefectures, exact). No clear geographic gradient.
+**The hypothesis** (variation against per-word drop), Spearman, 100 words, mean of 3 seeds:
 
-**The hypothesis (variation vs per-word accuracy drop)**, Spearman, 100 words, top-1, excess score:
+| Model | Full variation score [signer-bootstrap CI] | Without Gunma | Dominant-hand score [CI] |
+|---|---|---|---|
+| GRU | 0.23 [0.06, 0.29] | 0.21 | 0.03 [-0.10, 0.16] |
+| Transformer | 0.31 [0.11, 0.34] | 0.31 | 0.14 [-0.03, 0.23] |
+| Conformer | 0.19 [0.05, 0.27] | 0.16 | 0.06 [-0.05, 0.18] |
 
-| Model | Seed 0 | Seed 1 | Seed 2 | Mean of seeds | Mean of seeds, without Gunma |
-|---|---|---|---|---|---|
-| GRU | 0.15 | 0.31 | 0.38 | 0.31 (p 0.001) | 0.29 (p 0.004) |
-| Transformer | 0.26 | 0.31 | 0.34 | 0.36 (p < 0.001) | 0.38 (p < 0.001) |
+Supported with the full score (positive in all 9 runs, interval above zero, not driven by Gunma), modest in size (4 to 10% of rank variance), and not supported with the dominant-hand score. Files: `11_link_*_3seeds.png`, `13_link_signer_bootstrap.csv`.
 
-The link has the predicted sign in all six runs and does not depend on Gunma. The evidence is moderate (about 10% of rank variance). The p-values count only words as the sample; signer sampling is not in them. Variants of the score (z-score, stratified null) agree in direction but are not independent tests and are not corrected for multiple comparisons. Figures: `10_link_*`, `11_link_*_3seeds.png`.
+**v1 against final**: crops 12,016 to 11,856; headline accuracies within about 0.5 points; link rho 0.31 / 0.36 to 0.23 / 0.31 (GRU / Transformer); Mantel and region effects unchanged. No earlier conclusion changed.
 
 ## 8. Deviations and decisions
 
@@ -188,14 +190,14 @@ The link has the predicted sign in all six runs and does not depend on Gunma. Th
 | Own extractor (`src/jslr/data/extract.py`) instead of their step 2 and 3 | Their steps need parsed ELAN files and pre-cut half videos. Ours crops on the fly, stores 21 points with z, format v2, stride 2 (about 30 fps). Their step 3 was still run unmodified on 18 crops for comparison (notebook 04) |
 | No partner mask (YOLO) | Half crops already separate signers; `ultralytics` not installed. The intrusion check (`reports/INTRUSION_CHECK.md`) found flagged frames come from the signer's own body or arm, so the decision was to skip YOLO (Case A) |
 | Yaw correction off by default | Estimated yaw about 20 degrees median on front-on Lex views, a likely wrong 6.7% stretch (hypothesis, not proven). Kept as a possible ablation |
-| Exclusion rule `any_hand` default instead of dominant hand | Provisional (2026-10-24, user said "we will update it later"). All three lists exist |
-| Handedness: data-driven where the score magnitude is at least 0.3, else sheet | Sheet disagrees with data for 4 signers. Provisional |
+| Exclusion rule `data_dominant` (dominant hand in 70% of frames) is the default; `any_hand` kept as sensitivity | Final in `reports/DATA_DECISIONS.md`. Artifact crop and 6 idle crops dropped under every rule. Activity check uses the more active hand, not the dominant hand only (deviation explained there) |
+| Handedness: data-driven where the score magnitude is at least 0.3, else sheet | Sheet disagrees with data for 4 signers (IS_14, IS_08, IK_10, GM_14) |
 | Signer metadata from the manual (`configs/signers.csv`), not the repo's `signers.csv` | The repo's ages are wrong for several signers |
 | `third_party/` is a plain pinned copy, not a submodule | Shallow clone with `.git` removed; see `PINNED.md` |
 | Landmark set, stride, 15% border padding, contrast 1.15, brightness +8 | Pipeline's preprocessing kept |
 | Dependencies via `uv` | User preference |
-| Models: GRU and a small Transformer; no Conformer yet | Neural models were enough for RQ1 and RQ2; Conformer is optional in the plan |
-| DTW k-NN run on the signer split only | It reaches 16%, far below the neural models, so LOPO and CV runs were not worth the time |
+| Conformer uses 64 frames and 100 classes | Same input as our other models; Skobov and Bono used 100 frames and 27 classes, so not directly comparable |
+| DTW k-NN: signer split, CV and LOPO at seed 0 only | It reaches 15 to 17%; seeds do not apply to a deterministic method |
 | Per-word drop = 5-fold CV accuracy minus LOPO accuracy on the same clips | Compares like with like: only the training set differs |
 | Per-clip `predictions.csv` saved per run, local only | Needed for signer bootstraps and the Gunma check; they are per signer and are never shared |
 
@@ -218,13 +220,14 @@ The link has the predicted sign in all six runs and does not depend on Gunma. Th
 | N3 | Landmark jitter differs by prefecture (1.8x) and could look like regional variation | Open. Must be controlled in RQ3 |
 | N4 | Variation score is a small offset, not a large word-specific effect | Partly addressed with DTW, the permutation null and a gender and age stratified null. Excess is still only 0.014 to 0.145. Setup is not separable from prefecture |
 | N5 | Sheet metadata errors (ages, handedness) | Workaround in place; not yet reported to the corpus maintainers |
-| N6 | Provisional exclusion and handedness rules not agreed by the team | Open |
-| N7 | CLAUDE.md section 4 is out of date (video size, layouts, file naming, TY_14, sheet errors) | Open. Not edited yet |
-| N8 | Uncommitted work (about 40 paths) | Open; the user commits |
+| N6 | Exclusion and handedness rules not yet agreed by the team | Final in `reports/DATA_DECISIONS.md`; team to confirm |
+| N7 | CLAUDE.md section 4 out of date | Closed 2026-11-06 (marked update). CLAUDE.md is git-ignored on Windows (`Claude.md` in `.gitignore`) |
+| N8 | Uncommitted work | Phase commits made on request; nothing pushed |
 | N9 | Per-signer derived files in the review bundle | Flagged: see section 11 |
-| N10 | Link evidence is moderate; the p-values ignore signer sampling | Open. Reported with seeds and the Gunma check |
-| N11 | Mantel capital coordinates are approximate | Open. Verify against the Geospatial Information Authority of Japan |
-| N12 | Models are trained on provisional crop and handedness rules | Open. Rerun if the team changes the rules |
+| N10 | Link evidence is moderate | Signer-bootstrap intervals added; positive for the full score, not for the dominant-hand score |
+| N11 | Mantel coordinates | Closed: GSI coordinates. Power remains low with 7 points |
+| N12 | Models trained on provisional rules | Closed: rerun on the final rules |
+| N13 | Region confounded with recording session and seat; Gunma drop unexplained | Open. Cannot be fixed with this corpus; ask Prof. Bono about session records |
 
 Open questions to Prof. Bono (CLAUDE.md section 12): all five remain unanswered in the repo. Q1 is answered by the data (per item, all prefectures). Q2 to Q4 (27 class overlap, public demo permission, known local signs) and the licence question have no recorded answer. Q5 (data root, GPU) is answered by `configs/paths.yaml`.
 
@@ -234,11 +237,9 @@ Estimates are planning guesses, not measurements.
 
 | # | Task | Owner | Estimate |
 |---|---|---|---|
-| 1 | Agree the exclusion and handedness rules; update CLAUDE.md section 4; send Prof. Bono the data issues (TY_14, two black clips, sheet errors) and the open questions (licence, public demo, local signs) | [name] | 0.5 day |
-| 2 | Final fit that saves model weights, then the Gradio demo (averaged skeletons only; `gradio` must be installed) | [name] | 3 days |
-| 3 | Verify the Mantel capital coordinates against the Geospatial Information Authority of Japan | [name] | 0.5 day |
-| 4 | Optional: Conformer for comparison with Skobov and Bono; DTW k-NN LOPO; dominant-hand DTW variation as a robustness check | [name] | 2 days |
-| 5 | Final report text and slides from the scripts' figures | [name] | 3 days |
+| 1 | Confirm the data rules; send Prof. Bono the data issues (TY_14, two black clips, sheet errors) and questions (licence, public demo, local signs, recording session records for Gunma) | [name] | 0.5 day |
+| 2 | Gradio demo using `outputs/final_model/` (averaged skeletons only; `gradio` must be installed) | [name] | 3 days |
+| 3 | Final report text and slides from the scripts' figures (dark versions exist for the regenerated figures) | [name] | 3 days |
 
 ## 11. Files for review
 
@@ -256,8 +257,8 @@ Paths relative to the repo root. All are also in `reports/progress_bundle.zip` e
 - Soft runs: `07_softrun_a_baselines`, `07_softrun_b_ablation`, `07_softrun_c_lopo`, `07_softrun_d_variation`, `07_softrun_d_link`, `07_mean_wrist_paths`
 
 **Modeling and analysis (added 2026-11-06)**
-- `reports/MODEL_RESULTS.md`, `reports/INTRUSION_CHECK.md`
-- Aggregate figures and CSVs: `outputs/figures/08_intrusion_*`, `09_*`, `10_link_*`, `11_*`
+- `reports/MODEL_RESULTS.md`, `reports/DATA_DECISIONS.md`, `reports/INTRUSION_CHECK.md` (`MODEL_RESULTS_v1.md` is the earlier version)
+- Aggregate figures and CSVs: `outputs/figures/08_intrusion_*`, `09_*`, `10_link_*`, `11_*`, `12_*`, `13_*`, `14_*`
 - Run metrics: `metrics.json`, `per_word.csv` and `config.yaml` per run under `outputs/runs/` (`per_word.csv` is per word, not per signer)
 
 **Not in the bundle**

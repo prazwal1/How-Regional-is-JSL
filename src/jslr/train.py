@@ -68,8 +68,12 @@ def make_split(meta: pd.DataFrame, split: str, seed: int) -> pd.Series:
 
 # ---- neural training -------------------------------------------------------------------------------
 
-def fit_neural(cfg: dict, Xtr, ytr, Xva, yva, Xte, seed: int) -> tuple[np.ndarray, dict]:
-    """Train on (Xtr, ytr), pick the epoch by validation top-1, return test scores and training info."""
+def fit_neural(cfg: dict, Xtr, ytr, Xva, yva, Xte, seed: int, final: bool = False, return_model: bool = False):
+    """Train on (Xtr, ytr), pick the epoch by validation top-1, return test scores and training info.
+
+    `final=True` (final fit on all data, no held-out set): no early stopping or epoch selection, the last epoch is
+    kept. `return_model=True` also returns the model and the input standardization (mean, std).
+    """
     import torch
     from torch import nn
 
@@ -129,6 +133,9 @@ def fit_neural(cfg: dict, Xtr, ytr, Xva, yva, Xte, seed: int) -> tuple[np.ndarra
             total += float(loss.detach()) * len(idx)
         val = float((scores(Xva_t).argmax(axis=1) == yva).mean())
         history.append({"epoch": epoch + 1, "train_loss": total / len(Xtr), "val_top1": val})
+        if final:
+            best, best_epoch = val, epoch + 1
+            continue
         if val > best:
             best, best_epoch, stale = val, epoch + 1, 0
             best_state = {k: v.detach().clone() for k, v in model.state_dict().items()}
@@ -136,10 +143,13 @@ def fit_neural(cfg: dict, Xtr, ytr, Xva, yva, Xte, seed: int) -> tuple[np.ndarra
             stale += 1
             if stale >= tc["patience"]:
                 break
-    model.load_state_dict(best_state)
+    if not final:
+        model.load_state_dict(best_state)
     info = {"best_epoch": best_epoch, "epochs_run": len(history), "val_top1": best,
             "seconds": round(time.time() - t0, 1), "final_train_loss": history[-1]["train_loss"],
             "parameters": int(sum(p.numel() for p in model.parameters()))}
+    if return_model:
+        return scores(Xte_t), info, model, (mean, std)
     return scores(Xte_t), info
 
 
