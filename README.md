@@ -1,6 +1,8 @@
 # jsl-regional
 
 How Regional is JSL? Signer-independent sign recognition and regional variation across 7 prefectures.
+
+**Live demo:** [https://jsl-app.ambitiousisland-1be3b1ed.southeastasia.azurecontainerapps.io/](https://jsl-app.ambitiousisland-1be3b1ed.southeastasia.azurecontainerapps.io/) (recognize a sign, explore regional variation per word, results)
 See CLAUDE.md for the project brief and plan, `reports/` for progress and check reports.
 
 ## Setup
@@ -27,6 +29,11 @@ Run from the repo root. Each step is resumable and writes under `outputs/` (git-
 Every run directory holds `config.yaml`, `metrics.json` (config, git commit, seed, versions, accuracies) and `per_word.csv`.
 Models: `configs/dtw_knn.yaml`, `configs/gru.yaml`, `configs/transformer.yaml`; override values with `--set key=value`.
 Splits are always by signer and keep both signers of a dialogue pair together (`src/jslr/data/splits.py`, tested).
+
+## Demo
+Web app in `demo/` (recognize a sign, regional explorer, results), hosted at [https://jsl-app.ambitiousisland-1be3b1ed.southeastasia.azurecontainerapps.io/](https://jsl-app.ambitiousisland-1be3b1ed.southeastasia.azurecontainerapps.io/). Run it with `uv run python demo/app.py`, or as a
+container: `docker build -t jsl-demo .` then `docker run --rm -p 7860:7860 jsl-demo`. Cloud hosting steps are in
+`demo/README.md`.
 
 ## Privacy
 Do not publish per-signer landmark files, corpus frames or per-signer tables. Debug images under `outputs/debug/` are local only.

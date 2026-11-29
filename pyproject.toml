@@ -22,6 +22,8 @@ extract = ["mediapipe==0.10.21"]
 mask = ["ultralytics"]
 # Modeling (week 2+). torch and torchaudio come from the CUDA 12.8 index below (the PyPI Windows wheel is CPU only).
 model = ["torch", "torchaudio", "tslearn", "numba"]
+# Gradio demo (demo/app.py). Needs the extract and model extras as well.
+demo = ["gradio", "plotly"]
 
 [dependency-groups]
 dev = ["jupyterlab", "ipykernel", "pytest", "ruff"]

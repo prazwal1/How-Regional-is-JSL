@@ -1,0 +1,11 @@
+# Runtime dependencies of demo/app.py inside the Docker image (torch and torchaudio are installed
+# separately from the CPU wheel index; see the Dockerfile). Versions match the tested environment.
+numpy==1.26.4
+pandas==2.3.3
+pyyaml==6.0.4
+scipy==1.15.3
+opencv-contrib-python==4.11.0.86
+mediapipe==0.10.21
+protobuf==4.25.9
+gradio==6.32.0
+plotly==7.2.0
